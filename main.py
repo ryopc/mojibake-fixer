@@ -1,50 +1,58 @@
 import re
+import sys
 
 def fix_mojibake(damaged_text):
-    # 1. 試したい文字コードのリスト（エンコード ⇄ デコード の組み合わせ）
+    # 1. 試したい文字コードのリスト（よく使う3大文字コード）
     encodings = ['utf-8', 'shift_jis', 'euc-jp']
     
-    print(f"--- 解読開始: 「{damaged_text}」 ---\n")
+    print(f"\n--- 🔍 解読を開始します: 「{damaged_text}」 ---")
     
-    # 2. 考えられるすべてのパターンを総当たりでループ（何十個でも増やせます）
+    # 2. すべてのパターンを総当たりでループ
     for try_encode in encodings:
         for try_decode in encodings:
             if try_encode == try_decode:
-                continue  # 同じ文字コード同士の変換は意味がないのでスキップ
+                continue  # 同じ文字コード同士の変換はスキップ
                 
             try:
-                # 一度間違った文字コードとしてバイナリ（生データ）に戻し、別の文字コードで読み直す
-                # errors='ignore' で、変換できない不正なデータ（?になる部分）を無視して進める
+                # 入力された文字を一度バイトデータに戻し、別の文字コードで読み直す
                 raw_bytes = damaged_text.encode(try_encode, errors='ignore')
                 restored_text = raw_bytes.decode(try_decode, errors='ignore')
                 
-                # 3. 【あなたのアイデア！】ひらがなが含まれているか判定
-                # [ぁ-ん] は「ぁ」から「ん」までのひらがな。{2,} で「2文字以上連続」を意味します
+                # 3. 【あなたのアイデア！】ひらがなが2文字以上連続しているか自動判定
                 if re.search(r'[ぁ-ん]{2,}', restored_text):
                     print(f"🎉【解読成功！】")
-                    print(f"パターン: [{try_encode}] から [{try_decode}] へ間違って読まれていたケース")
-                    print(f"元に戻した文字: {restored_text}\n")
-                    return restored_text # ひらがなが見つかったのでここで処理を終了！
-                    
-                else:
-                    # ひらがなが見つからなかった場合は、途中の失敗結果として記録（デバッグ用）
-                    print(f"❌ 失敗... [{try_encode} -> {try_decode}]: {restored_text}")
+                    print(f"👉 原因: [{try_encode}] のデータを、誤って [{try_decode}] として読み込んでいました。")
+                    print(f"✨ 復元結果: {restored_text}\n")
+                    return restored_text  # ひらがなが見つかったので即時ブレイクして終了！
                     
             except Exception:
-                # 変換エラーが起きた場合は、そのまま次のパターンへ
                 continue
                 
-    print("\n⚠️ 残念ながら、ひらがなが含まれる組み合わせは見つかりませんでした。")
+    print("⚠️ 残念ながら、ひらがなを検出できる組み合わせは見つかりませんでした。\n")
     return None
 
-# ==========================================
-# テスト実行（先ほど話に出た2つの有名な文字化けで実験）
-# ==========================================
+def main():
+    print("=========================================")
+    print("       文字化け自動解除ツール (ryopc)      ")
+    print("=========================================")
+    print("※終了するには Ctrl + C を押してください。\n")
+    
+    while True:
+        try:
+            # ユーザーからの入力を受け付ける
+            user_input = input("文字化けしたテキストを入力してください ➡ ")
+            
+            # 空文字の入力はスキップ
+            if not user_input.strip():
+                continue
+                
+            # 文字化け解除関数を実行
+            fix_mojibake(user_input)
+            
+        except (KeyboardInterrupt, EOFError):
+            # Ctrl+C または Ctrl+D で安全にツールを終了する
+            print("\n\nツールを終了します。お疲れ様でした！")
+            sys.exit(0)
 
-print("=== テスト1: UTF-8 ➡ Shift_JIS でよくある文字化け ===")
-test_text_1 = "縺薙ｓ縺ｫ縺｡縺ｯ"  # 「こんにちは」
-fix_mojibake(test_text_1)
-
-print("=== テスト2: EUC-JP ➡ UTF-8 でよくある文字化け ===")
-test_text_2 = "ˤ"  # 「こんにちは」のEUC-JP化け（?や特殊文字の混ざり）
-fix_mojibake(test_text_2)
+if __name__ == "__main__":
+    main()
